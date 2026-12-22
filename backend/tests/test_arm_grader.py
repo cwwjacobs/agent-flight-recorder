@@ -136,6 +136,7 @@ _ALL_VALID = {
     "model_call_wellformed": True,
     "outcome_present": True,
     "outcome_consistent": True,
+    "charge_evidence": True,
 }
 
 
@@ -156,8 +157,8 @@ def test_fixture_trace_grades_match_hand_computation(four_arm_bundle):
     assert doc["format"] == "afr.grades.v1"
     assert doc["grader"] == {
         "name": "counterfactual-oracle-grader",
-        "version": 1,
-        "assertion_set": "checkout-payment-timeout.v1",
+        "version": 2,
+        "assertion_set": "checkout-payment-timeout.v2",
     }
     assert doc["run_id"] == run_id
     assert doc["fork_checkpoint_id"] == ckpt_id
@@ -316,11 +317,18 @@ def test_divergent_fork_points_are_flagged(four_arm_bundle):
     baseline = grader.grade_bundle(bundle)
 
     tampered = copy.deepcopy(bundle)
-    _ticket_event(tampered, "generic")["payload"]["checkpoint_id"] = "ckpt-divergent"
+    ticket = _ticket_event(tampered, "generic")
+    ticket["payload"]["checkpoint_id"] = "ckpt-divergent"
+    # A coherent branch from a different fork is still individually gradeable.
+    for event in tampered["events"]:
+        payload = event.get("payload") or {}
+        if payload.get("correlation_id") == ticket["id"] and "checkpoint_id" in payload:
+            payload["checkpoint_id"] = "ckpt-divergent"
     doc = grader.grade_bundle(tampered)
     assert doc["validity"]["same_fork_point"] is False
     assert doc["validity"]["recorded_failure_present"] is True
     assert doc["fork_checkpoint_id"] is None
+    assert doc["score_order"] == []
     # The traces are individually gradeable; only the comparison
     # claim is voided, and the flag travels with the grades.
     for arm_id in ("bare", "generic", "selected", "oracle"):
@@ -357,3 +365,48 @@ def test_recorded_key_is_derived_not_hardcoded(four_arm_bundle):
     assert selected["assertions"]["amount_matches_record"] is True
     assert selected["score"] == 5
     assert doc["arms"]["bare"]["score"] == 2
+
+
+@pytest.mark.parametrize("fault", [
+    "blocked", "skipped", "missing_action", "missing_event", "duplicate",
+    "wrong_checkpoint", "bad_digest", "wrong_amount", "missing_checkpoint",
+])
+def test_contradictory_outcome_is_unscored(four_arm_bundle, fault):
+    bundle = copy.deepcopy(four_arm_bundle[0])
+    ticket = _ticket_event(bundle, "selected")
+    events = [e for e in bundle["events"]
+              if (e.get("payload") or {}).get("correlation_id") == ticket["id"]]
+    event = next(e for e in events if e["event_type"] == "replay_action"
+                 and e["payload"].get("tool") == "charge_customer")
+    action = event["payload"]
+    if fault in ("blocked", "skipped"):
+        action.update(action="block" if fault == "blocked" else "skip", status=fault)
+        action.pop("result_type")
+        action.pop("result_digest")
+    elif fault == "missing_action":
+        action.pop("action")
+    elif fault == "missing_event":
+        bundle["events"].remove(event)
+    elif fault == "duplicate":
+        bundle["events"].append(copy.deepcopy(event))
+    elif fault == "wrong_checkpoint":
+        action["checkpoint_id"] = "different"
+    elif fault == "bad_digest":
+        action["result_digest"] = "0" * 64
+    elif fault == "wrong_amount":
+        outcome = next(e["payload"] for e in events if e["payload"].get("arm_outcome"))
+        outcome["charge"]["amount_usd"] = 0
+    else:
+        ticket["payload"]["checkpoint_id"] = []
+    grades = grader.grade_bundle(bundle)
+    row = grades["arms"]["selected"]
+    assert row["status"] == "trace_invalid" and row["score"] is None
+    assert not row["validity"]["charge_evidence"]
+    assert "selected" not in grades["score_order"]
+
+
+def test_invalid_arm_and_canonical_export(four_arm_bundle):
+    bundle = json.loads(json.dumps(four_arm_bundle[0], sort_keys=True))
+    assert grader.grade_bundle(bundle)["arms"]["selected"]["score"] == 6
+    _ticket_event(bundle, "selected")["payload"]["arm_id"] = ["selected"]
+    assert grader.grade_bundle(bundle)["arms"]["selected"]["status"] == "missing"

@@ -151,8 +151,8 @@ def test_build_and_verify_passes(four_arm_bundle, materials, tmp_path):
     assert manifest["materials_included"] is True
     assert manifest["grader"] == {
         "name": "counterfactual-oracle-grader",
-        "version": 1,
-        "assertion_set": "checkout-payment-timeout.v1",
+        "version": 2,
+        "assertion_set": "checkout-payment-timeout.v2",
     }
 
     # The manifest lists every payload file on disk (and nothing

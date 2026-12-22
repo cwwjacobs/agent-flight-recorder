@@ -6,7 +6,7 @@ Agent Flight Recorder is licensed under the
 - Copyright owner and licensor: Corey Jacobs
 - Copyright: 2026 Corey Jacobs
 - License identifier used in package metadata: `PolyForm-Noncommercial-1.0.0`
-- Commercial licensing contact: [coresynth@gmail.com](mailto:coresynth@gmail.com)
+- Commercial licensing contact: [coreyj@gtdataworks.com](mailto:coreyj@gtdataworks.com)
 
 The PolyForm license text controls. Commercial use is not granted by that
 license. A commercial license requires a separate written agreement with the

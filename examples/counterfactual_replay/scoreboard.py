@@ -275,7 +275,9 @@ def _delta_line(grades: dict) -> str:
         if row.get("status") == "graded" and row.get("role") != "reference":
             best_id = arm_id
             break
-    if best_id is None:
+    if _as_dict(grades.get("validity")).get("same_fork_point") is False:
+        inner = "Comparison unavailable. The arms lack a shared starting checkpoint."
+    elif best_id is None:
         inner = "Best arm: none — no arm graded."
     else:
         best = _as_dict(arms.get(best_id))

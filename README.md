@@ -228,4 +228,10 @@ Agent Flight Recorder is released under the
 
 Copyright (c) 2026 Corey Jacobs.
 
-Commercial licensing inquiries: [coresynth@gmail.com](mailto:coresynth@gmail.com).
+Commercial licensing inquiries: [coreyj@gtdataworks.com](mailto:coreyj@gtdataworks.com).
+
+## Counterfactual replay example
+
+The checkout example uses a synthetic payment gateway. Version 2 of its grader requires one recorded mock charge action with a matching result digest, outcome and checkpoint. A contradictory or incomplete charge trace is unscored. When arms start from different checkpoints, the report omits their comparative ranking.
+
+These checks establish consistency inside the supplied export. They cannot authenticate the export or establish what happened outside the recorder. No real payment or live model is required for the fixture tests.

@@ -61,7 +61,7 @@ def _find_codex_bin() -> str | None:
     if found:
         return found
     for fallback in (
-        "/home/terminus-protocol/.codex/bin/codex",
+        str(Path.home() / ".codex/bin/codex"),
         "/usr/local/bin/codex",
     ):
         if os.path.isfile(fallback) and os.access(fallback, os.X_OK):
