@@ -7,8 +7,8 @@ Grok, Claude, Codex, and Gemini wrappers are planned but not built yet.
 
 | Wrapper | Binary path | Activation condition |
 |---------|-------------|----------------------|
-| Kimi Code | `/home/terminus-protocol/.kimi-code/bin/kimi` | Always supported; default path checked first. |
-| Grok | `/home/terminus-protocol/.grok/bin/grok` | Activate only if the binary exists. |
+| Kimi Code | `$HOME/.kimi-code/bin/kimi` | Always supported; default path checked first. |
+| Grok | `$HOME/.grok/bin/grok` | Activate only if the binary exists. |
 | Claude | `claude` on `PATH` | Activate only if `claude` is on `PATH`. |
 | Codex | `codex` on `PATH` | Activate only if `codex` is on `PATH` or a fixed install path is configured later. |
 | Gemini | `gemini` on `PATH` | Activate only if `gemini` is on `PATH`. |

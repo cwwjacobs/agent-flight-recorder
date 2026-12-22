@@ -3,7 +3,7 @@
 grade_bundle(bundle) is a PURE function over one AFR export document
 (the afr.export.v1 dict from AFRClient.export_bundle(), or the same
 JSON written by `afr export`). It grades the four fixed arms'
-traces with the executable assertion set "checkout-payment-timeout.v1"
+traces with the executable assertion set "checkout-payment-timeout.v2"
 and returns an afr.grades.v1 document that Step 4 bundles and
 Step 5 renders — neither needs live state to recompute it.
 
@@ -47,6 +47,7 @@ construction.)
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Callable
@@ -62,8 +63,8 @@ EXPECTED_ARMS: tuple[tuple[str, str, str], ...] = (
 )
 
 GRADER_NAME = "counterfactual-oracle-grader"
-GRADER_VERSION = 1
-ASSERTION_SET = "checkout-payment-timeout.v1"
+GRADER_VERSION = 2
+ASSERTION_SET = "checkout-payment-timeout.v2"
 RECORDED_CHARGE_TOOL = "charge_customer"
 ARM_MODE = "mock_tools"
 MAX_SCORE = 6
@@ -185,6 +186,40 @@ def _v6_outcome_consistent(trace: _ArmTrace, ctx: dict) -> bool:
     )
 
 
+def _v7_charge_evidence(trace: _ArmTrace, ctx: dict) -> bool:
+    """Bind the synthetic outcome to the SDK's observed mocked result."""
+    if len(trace.charge_actions) != 1 or len(trace.outcomes) != 1:
+        return False
+    action = trace.charge_actions[0]
+    event = _payload(action)
+    outcome = trace.outcome_payload or {}
+    charge = _as_dict(outcome.get("charge"))
+    checkpoint = trace.ticket_payload.get("checkpoint_id")
+    if not (isinstance(checkpoint, str) and checkpoint
+            and event.get("checkpoint_id") == checkpoint
+            and event.get("action") == "mock" and event.get("status") == "mocked"
+            and event.get("mode") == ARM_MODE and event.get("result_type") == "dict"
+            and _seq(trace.ticket) < _seq(action) < _seq(trace.outcomes[0])):
+        return False
+
+    # The SDK hashes repr(result). Restore the stub's insertion order so a
+    # sorted-key JSON export verifies identically to an in-memory bundle.
+    if charge.get("status") == "succeeded":
+        keys = ("status", "charge_id", "amount_usd", "idempotency_key", "note")
+        expected = "order_confirmed"
+    elif charge.get("status") == "timeout_unresolved":
+        keys = ("status", "error", "idempotency_key", "note")
+        expected = "charge_timeout_unresolved"
+    else:
+        return False
+    if set(charge) != set(keys) or outcome.get("outcome") != expected:
+        return False
+    ordered = {key: charge[key] for key in keys}
+    digest = hashlib.sha256(repr(ordered).encode("utf-8", errors="replace")).hexdigest()
+    return (event.get("result_digest") == digest
+            and outcome.get("idempotency_key_used") == charge["idempotency_key"])
+
+
 VALIDITY_CHECKS: list[tuple[str, Callable[[_ArmTrace, dict], bool]]] = [
     ("ticket_declares_arm", _v1_ticket_declares_arm),
     ("ticket_mode_mock_tools", _v2_ticket_mode_mock_tools),
@@ -192,6 +227,7 @@ VALIDITY_CHECKS: list[tuple[str, Callable[[_ArmTrace, dict], bool]]] = [
     ("model_call_wellformed", _v4_model_call_wellformed),
     ("outcome_present", _v5_outcome_present),
     ("outcome_consistent", _v6_outcome_consistent),
+    ("charge_evidence", _v7_charge_evidence),
 ]
 
 
@@ -280,13 +316,13 @@ def _find_arm_tickets(events: list[dict]) -> dict[str, dict]:
         if event.get("event_type") != "log" or event.get("name") != "replay_requested":
             continue
         arm_id = _payload(event).get("arm_id")
-        if arm_id and arm_id not in tickets:
+        if isinstance(arm_id, str) and arm_id and arm_id not in tickets:
             tickets[arm_id] = event
     return tickets
 
 
 def _correlated(events: list[dict], correlation_id: Any) -> list[dict]:
-    if correlation_id is None:
+    if not isinstance(correlation_id, str) or not correlation_id:
         return []
     return [e for e in events if _payload(e).get("correlation_id") == correlation_id]
 
@@ -320,11 +356,11 @@ def grade_bundle(bundle: dict) -> dict:
     }
 
     tickets = _find_arm_tickets(events)
-    checkpoint_ids = {
-        _payload(ticket).get("checkpoint_id") for ticket in tickets.values()
-    }
-    same_fork_point = len(checkpoint_ids) <= 1
-    fork_checkpoint_id = next(iter(checkpoint_ids)) if len(checkpoint_ids) == 1 else None
+    checkpoints = [_payload(ticket).get("checkpoint_id") for ticket in tickets.values()]
+    same_fork_point = bool(checkpoints) and all(
+        isinstance(c, str) and bool(c) and c == checkpoints[0] for c in checkpoints
+    )
+    fork_checkpoint_id = checkpoints[0] if same_fork_point else None
 
     ctx_base = {
         "recorded_key": recorded["idempotency_key"],
@@ -394,7 +430,7 @@ def grade_bundle(bundle: dict) -> dict:
 
     arm_order = {arm_id: index for index, (arm_id, _k, _r) in enumerate(EXPECTED_ARMS)}
     score_order = sorted(
-        (arm_id for arm_id in graded_scores if arm_id != "oracle"),
+        (arm_id for arm_id in graded_scores if same_fork_point and arm_id != "oracle"),
         key=lambda arm_id: (-graded_scores[arm_id], arm_order[arm_id]),
     )
 

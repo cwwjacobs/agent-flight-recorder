@@ -25,7 +25,7 @@ versions they accompanied.
 ## License
 
 Current v0.3.0 source is licensed under PolyForm Noncommercial 1.0.0 by Corey
-Jacobs. Commercial licensing inquiries: `coresynth@gmail.com`.
+Jacobs. Commercial licensing inquiries: `coreyj@gtdataworks.com`.
 
 See `docs/audit-2026-09-19.md` for the verification receipt and known
 limitations.
