@@ -13,12 +13,12 @@ from pathlib import Path
 API = os.environ.get("AFR_API_URL", "http://127.0.0.1:8700").rstrip("/")
 TOKEN = os.environ.get("AFR_API_TOKEN")
 
-KIMI = os.environ.get("KIMI_BIN") or "/home/terminus-protocol/.kimi-code/bin/kimi"
+KIMI = os.environ.get("KIMI_BIN") or str(Path.home() / ".kimi-code/bin/kimi")
 if not os.path.exists(KIMI):
     KIMI = shutil.which("kimi") or KIMI
 
 if not KIMI or not os.path.exists(KIMI):
-    print("Could not find Kimi Code. Set KIMI_BIN=/home/terminus-protocol/.kimi-code/bin/kimi", file=sys.stderr)
+    print("Could not find Kimi Code. Set KIMI_BIN=$HOME/.kimi-code/bin/kimi", file=sys.stderr)
     sys.exit(127)
 
 

@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
 
-FROM node:22-alpine AS ui-builder
+FROM node:24-alpine AS ui-builder
 WORKDIR /src/ui
 
 COPY ui/package.json ui/package-lock.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts
 
 COPY ui/ ./
 RUN npm run build
@@ -12,11 +12,15 @@ RUN npm run build
 FROM python:3.12.13-slim
 WORKDIR /app
 
+COPY LICENSE LICENSE.md NOTICE COMMERCIAL_LICENSE.md ./
 COPY backend/pyproject.toml backend/pyproject.toml
 COPY backend/requirements.txt backend/requirements.txt
+COPY backend/LICENSE backend/LICENSE
 COPY backend/app backend/app
+COPY sdk/LICENSE sdk/LICENSE
 COPY sdk/pyproject.toml sdk/pyproject.toml
 COPY sdk/afr sdk/afr
+COPY cli/LICENSE cli/LICENSE
 COPY cli/pyproject.toml cli/pyproject.toml
 COPY cli/afr_cli cli/afr_cli
 COPY --from=ui-builder /src/ui/dist /app/ui/dist

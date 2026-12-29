@@ -70,7 +70,7 @@ For UI development, keep `make serve` running and use the Vite proxy:
 
 ```bash
 cd ui
-npm ci
+npm ci --ignore-scripts
 npm run dev                # http://127.0.0.1:5173
 ```
 

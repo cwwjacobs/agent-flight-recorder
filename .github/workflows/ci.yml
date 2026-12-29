@@ -27,23 +27,41 @@ jobs:
         run: python -m pytest backend/tests -q
 
   ui:
-    name: UI typecheck and build
+    name: UI build, dependency audit, and browser journey
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: ui/package-lock.json
-      - name: Install locked UI dependencies
+      - name: Install UI dependencies without lifecycle scripts
         working-directory: ui
-        run: npm ci
-      - name: Typecheck and build UI
+        run: npm ci --ignore-scripts
+      - name: Audit UI dependencies
+        working-directory: ui
+        run: npm audit --audit-level=high
+      - name: Build UI
         working-directory: ui
         run: npm run build
+      - uses: actions/setup-python@8d9ed9ac5c53483de85588cdf95a591a75ab9f55 # v5.5.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install browser journey backend, SDK, and CLI
+        run: pip install --constraint backend/requirements.txt -e ./sdk -e ./cli -e './backend[dev]'
+      - name: Install Chromium and system dependencies
+        working-directory: ui
+        run: npx playwright install --with-deps chromium
+      - name: Run browser journey
+        working-directory: ui
+        run: |
+          export AFR_E2E_PYTHON="$(command -v python)"
+          export AFR_CLI="$(command -v afr)"
+          npx playwright test
 
   docker:
     name: Integrated Docker smoke test
@@ -86,13 +104,13 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: ui/package-lock.json
       - name: Build UI for Python-only local runs
         working-directory: ui
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npm run build
       - name: Assemble portable archive
         run: |

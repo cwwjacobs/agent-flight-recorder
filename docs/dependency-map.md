@@ -97,7 +97,7 @@ Every successful pull request produces `agent-flight-recorder-portable.zip`. It 
 | --- | --- | --- | --- |
 | UI, backend, SDK, and CLI had separate setup paths | A successful backend start could still leave the user without the product UI or CLI | Multi-stage image now ships all four layers | First image build still downloads base images and packages |
 | Documented `make build-ui` target did not exist | Contributor instructions were not executable | Added locked UI build, complete `make run`, and static contract tests | Host developer path still needs Node |
-| UI CI was intentionally quarantined | Type or build regressions could reach `main` | Restored TypeScript/Vite build as a required CI job | No browser end-to-end suite yet |
+| A successful build alone cannot verify interaction | A regression could block the user journey | CI retains the dependency audit, TypeScript/Vite build and Chromium journey | Other browsers and devices are unverified |
 | Releases contained no runnable asset | Downloading source did not communicate a clear launch path | Cross-platform launchers and CI portable ZIP | CI artifacts expire; durable release assets still require a tagged release |
 | Browser requests had no timeout or service health signal | An offline backend looked like an indefinitely broken page | Health badge, bounded requests, retry, manual refresh, and refresh pause | A local firewall or proxy can still interfere |
 | Run list was desktop-table-first and click-only | Small screens and keyboard navigation were poor | Responsive card layout, focus states, keyboard row activation, reduced-motion support | Formal screen-reader testing remains to be done |

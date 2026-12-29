@@ -1,14 +1,28 @@
 [project]
 name = "afr-backend"
-version = "0.2.0"
+version = "0.3.0"
 description = "Agent Flight Recorder backend — AI agent observability, replay debugging, and checkpoint inspection for LLM apps"
 requires-python = ">=3.10"
+authors = [{ name = "Corey Jacobs", email = "coreyj@gtdataworks.com" }]
+maintainers = [{ name = "Corey Jacobs", email = "coreyj@gtdataworks.com" }]
+license = { text = "PolyForm-Noncommercial-1.0.0" }
+classifiers = [
+    "License :: Other/Proprietary License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+]
 # Runtime dependencies. Exact pins for reproducible installs are maintained in
 # backend/requirements.txt; see docs/dependency-integrity.md for the strategy.
 dependencies = [
     "fastapi>=0.110,<1.0",
     "uvicorn>=0.29,<1.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/cwwjacobs/agent-flight-recorder"
+Repository = "https://github.com/cwwjacobs/agent-flight-recorder"
+Issues = "https://github.com/cwwjacobs/agent-flight-recorder/issues"
+Documentation = "https://github.com/cwwjacobs/agent-flight-recorder/tree/main/docs"
 
 [project.optional-dependencies]
 dev = [

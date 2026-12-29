@@ -14,11 +14,13 @@ AFR does not claim to recover private model reasoning, hidden chain-of-thought, 
 make install      # create venv and install backend, sdk, cli, and test deps
 make test         # run backend/tests via pytest
 make serve        # run backend API on http://127.0.0.1:8700
-make build-ui     # build UI assets
 make smoke        # smoke test against running backend
 make demo         # record toy agent run via SDK
 make demo-docker  # seed demo incident over HTTP
 ```
+
+The React UI is verified in CI with `npm ci --ignore-scripts`, `npm audit`, and
+`npm run build`. See `docs/dependency-integrity.md`.
 
 ## Agent Operating Rules
 
@@ -66,3 +68,18 @@ Verification:
 Risks / notes:
 -
 ```
+
+## Testing
+
+Before running tests, set up a local environment in the repo:
+
+    python3 -m venv .venv
+    . .venv/bin/activate
+    pip install -e '.[test]' || pip install pytest
+
+Run tests with `python -m pytest`. Never install packages globally or use
+--break-system-packages. If pytest cannot be installed (no network), record
+the exact failed command and its output, run what can be run directly, and
+label the full suite as unrun. Do not report historical pass counts as fresh.
+
+Install the SDK, CLI and backend with `make install` before running the backend suite.

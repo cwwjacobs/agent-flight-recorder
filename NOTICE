@@ -1,6 +1,10 @@
 Agent Flight Recorder
-Copyright 2026 Terminus Protocol
+Copyright 2026 Corey Jacobs
 
-License: Apache-2.0
+Current license: PolyForm Noncommercial License 1.0.0
+Commercial licensing: Corey Jacobs <coreyj@gtdataworks.com>
+
+Historical commits contain earlier license markers used during development.
+No evidence of prior public distribution was identified in the repository audit.
 
 Third-party dependencies retain their own licenses.

@@ -6,6 +6,8 @@ AFRClient — full SDK + HTTP + engine + storage, no sockets.
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -85,18 +87,50 @@ def test_wrappers_are_noops_without_active_run():
     assert add(1, 2) == 3  # no run open, no crash, nothing recorded
 
 
-def test_sdk_replay_invokes_registered_handler(sdk_client):
-    captured: dict = {}
+def test_async_wrappers_await_and_record_results(sdk_client):
+    @afr.record_tool_call(policy="safe")
+    async def async_tool(value: int) -> int:
+        await asyncio.sleep(0)
+        return value * 2
 
+    @afr.record_model_call(model="async-fake")
+    async def async_model(prompt: str) -> str:
+        await asyncio.sleep(0)
+        return prompt.upper()
+
+    async def exercise() -> str:
+        with afr.start_run("async-wrappers", client=sdk_client) as run:
+            assert await async_tool(3) == 6
+            assert await async_model("hi") == "HI"
+        return run.run_id
+
+    run_id = asyncio.run(exercise())
+    events = sdk_client.list_events(run_id)
+    tool = next(event for event in events if event["event_type"] == "tool_call")
+    model = next(event for event in events if event["event_type"] == "model_call")
+    assert tool["payload"]["result"] == 6
+    assert tool["payload"]["policy"] == "safe"
+    assert model["payload"]["output"] == "HI"
+
+
+def test_list_all_events_follows_pagination(sdk_client):
+    run = sdk_client.create_run("pagination")
+    for index in range(5):
+        sdk_client.append_event(run["id"], "log", payload={"index": index})
+
+    events = sdk_client.list_all_events(run["id"], page_size=2)
+
+    assert [event["payload"]["index"] for event in events] == list(range(5))
+
+
+def test_sdk_replay_invokes_registered_handler(sdk_client):
     with afr.start_run("replayable", client=sdk_client) as run:
         afr.log_state({"counter": 41})
         ckpt = afr.checkpoint("before-finish")
 
     @afr.register_resume_handler
     def resume(ctx: afr.ReplayContext):
-        captured["state"] = ctx.state
-        captured["mode"] = ctx.mode
-        return "resumed!"
+        return {"message": "resumed!", "state": ctx.state, "mode": ctx.mode}
 
     try:
         # dry_run: handler must NOT be invoked
@@ -106,7 +140,10 @@ def test_sdk_replay_invokes_registered_handler(sdk_client):
 
         result = afr.replay(run.run_id, ckpt["id"], mode="mock_tools", client=sdk_client)
         assert result["handler_invoked"] is True
-        assert result["handler_result"] == "resumed!"
-        assert captured["state"] == {"counter": 41}
+        assert result["handler_result"] == {
+            "message": "resumed!",
+            "state": {"counter": 41},
+            "mode": "mock_tools",
+        }
     finally:
         afr.clear_resume_handlers()
